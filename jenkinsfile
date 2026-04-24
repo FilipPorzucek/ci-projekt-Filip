@@ -44,10 +44,10 @@ pipeline {
     
     post {
         success {
-            echo "SUKCES: Aplikacja została pomyślnie zbudowana i wdrożona!"
+            echo "SUKCES: Aplikacja została pomyślnie zbudowana"
         }
         failure {
-            echo "BŁĄD! Coś poszło nie tak. Sprawdź logi."
+            echo "BŁĄD! Coś poszło nie tak."
         }
         always {
             echo "Pipeline zakończony."
