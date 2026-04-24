@@ -1,0 +1,51 @@
+pipeline {
+    agent any
+    environment {
+        IMAGE_NAME = 'moja-aplikacja'
+        CONTAINER_NAME = 'moja-aplikacja-kontener'
+    }
+
+    stages {
+        stage('Info') {
+            steps {
+                echo "Build: ${env.BUILD_NUMBER}"
+                echo "Branch: ${env.BRANCH_NAME}"
+            }
+        }
+        
+        stage('Testy') {
+            steps {
+                sh 'python3 test_app.py' 
+            }
+        }
+        
+        stage('Build') {
+            steps {
+                sh "docker build -t ${IMAGE_NAME}:${env.BUILD_NUMBER} -t ${IMAGE_NAME}:latest ."
+            }
+        }
+        
+        stage('Deploy') {
+            steps {
+                echo "Wdrażanie nowej wersji..."
+                sh """
+                    docker rm -f ${CONTAINER_NAME} || true
+   
+                    docker run -d -p 5000:5000 --name ${CONTAINER_NAME} ${IMAGE_NAME}:latest
+                """
+            }
+        }
+    }
+    
+    post {
+        success {
+            echo "SUKCES: Aplikacja została pomyślnie zbudowana i wdrożona!"
+        }
+        failure {
+            echo "BŁĄD! Coś poszło nie tak. Sprawdź logi."
+        }
+        always {
+            echo "Pipeline zakończony."
+        }
+    }
+}
