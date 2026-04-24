@@ -2,9 +2,8 @@ pipeline {
     agent any
 
     options {
-        timeout(time: 15, unit: 'MINUTES')
+        timeout(time: 20, unit: 'MINUTES')
     }
-
     parameters {
         choice(name: 'SRODOWISKO', choices: ['dev', 'staging', 'prod'], description: 'Wybierz środowisko do wdrożenia')
         booleanParam(
@@ -13,18 +12,20 @@ pipeline {
             description: 'Czy uruchomic deploy?'
         )
     }
-
     environment {
         IMAGE_NAME = 'moja-aplikacja'
         CONTAINER_NAME = 'moja-aplikacja-kontener'
+        APP_VERSION = '1'
     }
 
     stages {
         stage('Info') {
             steps {
-                echo "Build: ${env.BUILD_NUMBER}"
-                echo "Branch: ${env.BRANCH_NAME}"
-                echo "Wybrane środowisko to: ${params.SRODOWISKO}"
+                echo "Nazwa aplikacji: ${env.IMAGE_NAME}"
+                echo "Wersja: ${env.APP_VERSION}"
+                echo "Numer buildu: ${env.BUILD_NUMBER}"
+                echo "Gałąź (Branch): ${env.BRANCH_NAME}"
+                echo "Wybrane środowisko: ${params.SRODOWISKO}"
             }
         }
         
@@ -44,24 +45,54 @@ pipeline {
                 sh "docker build -t ${IMAGE_NAME}:${env.BUILD_NUMBER} -t ${IMAGE_NAME}:latest ."
             }
         }
-        
-        stage('Deploy') {
-          
+
+        stage('Analiza jakości') {
+            parallel {
+                stage('Sprawdzenie plików') {
+                    steps {
+                        echo "Sprawdzanie obecności wymaganych plików."
+                        sh 'ls -l app.py test_app.py tools.py Dockerfile'
+                    }
+                }
+                
+                stage('Skanowanie obrazu') {
+                    steps {
+                        echo "Wykonywanie docker inspect na zbudowanym obrazie."
+                        sh "docker inspect ${IMAGE_NAME}:latest"
+                    }
+                }
+            }
+        }
+
+        stage('Wdrożenie dev') {
+            when {
+                expression {
+                    params.SRODOWISKO == 'dev'
+                }
+            }
+            steps {
+                echo "Komunikat: Rozpoczynam wdrożenie na środowisko DEV..."
+            }
+        }
+
+        stage('Zatwierdzenie') {
             options {
                 timeout(time: 5, unit: 'MINUTES')
             }
-
             when {
                 expression {
                     params.SRODOWISKO == 'prod'
                 }
             }
-
             steps {
-
                 input message: "Czy na pewno chcesz wdrożyć wersję #${env.BUILD_NUMBER} na produkcję?", ok: "Tak"
-
-                echo "Wdrażanie nowej wersji na PROD..."
+                echo "Zatwierdzono wdrożenie na PROD."
+            }
+        }
+        
+        stage('Deploy') {
+            steps {
+                echo "Wdrażanie nowej wersji na środowisko: ${params.SRODOWISKO}..."
                 sh """
                     docker rm -f ${CONTAINER_NAME} || true
                     docker run -d -p 5000:5000 --name ${CONTAINER_NAME} ${IMAGE_NAME}:latest
@@ -69,19 +100,16 @@ pipeline {
             }
         }
     }
-    
     post {
         success {
-            echo "SUKCES: Aplikacja została pomyślnie zbudowana i wdrożona!"
+            echo "SUKCES: Wdrożono środowisko ${params.SRODOWISKO} (Build #${env.BUILD_NUMBER})."
         }
         failure {
-            echo "BŁĄD! Coś poszło nie tak. Sprawdź logi."
+            echo "BŁĄD! Pipeline zakończył się niepowodzeniem. Sprawdź logi, aby poznać przyczynę."
         }
         always {
             echo "Pipeline zakończony."
         }
     }
 }
-
-
 
