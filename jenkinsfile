@@ -46,17 +46,21 @@ pipeline {
         }
         
         stage('Deploy') {
+          
             options {
                 timeout(time: 5, unit: 'MINUTES')
             }
 
             when {
                 expression {
-                    params.SRODOWISKO == 'prod' && params.URUCHOM_DEPLOY == true
+                    params.SRODOWISKO == 'prod'
                 }
             }
 
             steps {
+
+                input message: "Czy na pewno chcesz wdrożyć wersję #${env.BUILD_NUMBER} na produkcję?", ok: "Tak"
+
                 echo "Wdrażanie nowej wersji na PROD..."
                 sh """
                     docker rm -f ${CONTAINER_NAME} || true
@@ -78,3 +82,6 @@ pipeline {
         }
     }
 }
+
+
+
