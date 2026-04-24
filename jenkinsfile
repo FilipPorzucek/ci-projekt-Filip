@@ -1,5 +1,19 @@
 pipeline {
     agent any
+
+    options {
+        timeout(time: 15, unit: 'MINUTES')
+    }
+
+    parameters {
+        choice(name: 'SRODOWISKO', choices: ['dev', 'staging', 'prod'], description: 'Wybierz środowisko do wdrożenia')
+        booleanParam(
+            name: 'URUCHOM_DEPLOY',
+            defaultValue: true,
+            description: 'Czy uruchomic deploy?'
+        )
+    }
+
     environment {
         IMAGE_NAME = 'moja-aplikacja'
         CONTAINER_NAME = 'moja-aplikacja-kontener'
@@ -10,15 +24,16 @@ pipeline {
             steps {
                 echo "Build: ${env.BUILD_NUMBER}"
                 echo "Branch: ${env.BRANCH_NAME}"
+                echo "Wybrane środowisko to: ${params.SRODOWISKO}"
             }
         }
         
         stage('Testy') {
-          when {
+            when {
                 expression {
-                env.GIT_BRANCH != 'origin/main'
-          }
-        }
+                    env.GIT_BRANCH != 'origin/main'
+                }
+            }
             steps {
                 sh 'python3 test_app.py' 
             }
@@ -31,11 +46,20 @@ pipeline {
         }
         
         stage('Deploy') {
+            options {
+                timeout(time: 5, unit: 'MINUTES')
+            }
+
+            when {
+                expression {
+                    params.SRODOWISKO == 'prod' && params.URUCHOM_DEPLOY == true
+                }
+            }
+
             steps {
-                echo "Wdrażanie nowej wersji..."
+                echo "Wdrażanie nowej wersji na PROD..."
                 sh """
                     docker rm -f ${CONTAINER_NAME} || true
-   
                     docker run -d -p 5000:5000 --name ${CONTAINER_NAME} ${IMAGE_NAME}:latest
                 """
             }
